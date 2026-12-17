@@ -290,14 +290,44 @@ function buildSme(dash){
   var c1=el('div','card');c1.appendChild(el('h2','','Ringkasan smeLab'));var st=el('div','stats');c1.appendChild(st);
   c1.appendChild(el('p','muted','Bayaran balik dibuat manual (bank atau DuitNow); selepas itu batalkan akses di bawah.'));
   var rr=el('div','row');var rf=el('button','alt','Muat semula data');rr.appendChild(rf);c1.appendChild(rr);dash.appendChild(c1);
+  var cClaims=el('div','card');cClaims.appendChild(el('h2','','Tuntutan langganan JualanLab'));
+  cClaims.appendChild(el('p','muted','Penjual tekan "Saya dah bayar" di akaun mereka selepas pindah bank terus. Semak resit di WhatsApp dengan kod rujukan sebelum lulus.'));
+  var claimsBox=el('div');cClaims.appendChild(claimsBox);
+  var claimsMsg=el('div','msg');cClaims.appendChild(claimsMsg);dash.appendChild(cClaims);
+  var cGrant=el('div','card');cGrant.appendChild(el('h2','','Beri atau panjangkan langganan terus'));
+  cGrant.appendChild(el('p','muted','Tanpa tuntutan — untuk bayaran yang sampai terus, akaun tester, atau situasi khas. Panjang dikira dari tarikh sah sedia ada, bukan dari hari ini.'));
+  var gEmail=el('input');gEmail.type='email';gEmail.placeholder='Emel penjual';gEmail.setAttribute('aria-label','Emel penjual untuk langganan JualanLab');cGrant.appendChild(gEmail);
+  var gRow=el('div','row');var gYear=el('button','','+1 tahun (RM99)');var gQuarter=el('button','alt','+1 suku tahun (RM29.70)');
+  gRow.appendChild(gYear);gRow.appendChild(gQuarter);cGrant.appendChild(gRow);
+  var gMsg=el('div','msg');cGrant.appendChild(gMsg);dash.appendChild(cGrant);
   var L=lookupCard('Cari pembeli (smeLab)','Emel atau ID pesanan','Emel atau ID pesanan smeLab');dash.appendChild(L.card);
   var c2=el('div','card');c2.appendChild(el('h2','','Dari mana pembeli datang'));c2.appendChild(el('p','muted','Letak ?src=fb pada pautan smeLab atau pautan beli UntungLab (fb, tr, trbio, wa). Pembeli ingat sumber 30 hari.'));var srcBox=el('div');c2.appendChild(srcBox);dash.appendChild(c2);
   var c3=el('div','card');c3.appendChild(el('h2','','Pesanan terkini'));var rec=el('div');c3.appendChild(rec);dash.appendChild(c3);
   var items={untunglab:'UntungLab',jualanlab:'JualanLab',combo:'Combo'};
+  function rm2(sen){return (sen/100).toFixed(2)}
+  function loadClaims(){return remote(p,'claims').then(function(j){
+    claimsBox.textContent='';
+    j.claims.forEach(function(c){
+      var row=el('div','card');
+      row.appendChild(el('div','',c.name&&c.email?c.name+' · '+c.email:(c.name||c.email||'-')));
+      row.appendChild(el('div','mono',c.reference||'-'));
+      var k=el('div','kv');k.appendChild(pill(c.period==='year'?'tahun':'suku'));k.appendChild(el('span','muted','RM'+rm2(c.amountSen)));k.appendChild(el('span','muted',when(c.createdAt)));row.appendChild(k);
+      var br=el('div','row');var ok=el('button','','Lulus');var no=el('button','bad','Tolak');
+      function resolve(approve,confirmText,doneText){if(confirmText&&!window.confirm(confirmText))return;ok.disabled=true;no.disabled=true;
+        remote(p,'resolveClaim',{claimId:c.id,approve:approve}).then(function(){say(claimsMsg,doneText+': '+(c.email||c.reference)+' ('+c.period+').',false);return load()}).catch(function(x){say(claimsMsg,x.message,true);ok.disabled=false;no.disabled=false})}
+      ok.onclick=function(){resolve(true,'','Diluluskan')};
+      no.onclick=function(){resolve(false,'Tolak tuntutan '+(c.email||c.reference)+'?','Ditolak')};
+      br.appendChild(ok);br.appendChild(no);row.appendChild(br);claimsBox.appendChild(row)});
+    if(!j.claims.length)claimsBox.appendChild(el('p','muted','Tiada tuntutan tertunggak.'))})}
+  function grant(period){var email=gEmail.value.trim().toLowerCase();if(!email||email.indexOf('@')<0){say(gMsg,'Isi emel penjual.',true);return}
+    gYear.disabled=true;gQuarter.disabled=true;
+    remote(p,'grant',{email:email,period:period}).then(function(r){say(gMsg,'Diberi: sah sampai '+r.until.slice(0,10)+'.',false);gEmail.value='';return load()}).catch(function(x){say(gMsg,x.status===409?'Akaun ini sudah ada akses kekal (percuma/lesen sedia ada); tak boleh beri langganan.':x.status===404?'Tiada akaun dengan emel ini (penjual kena log masuk sekali dulu).':x.message,true)}).then(function(){gYear.disabled=false;gQuarter.disabled=false})}
+  gYear.onclick=function(){grant('year')};gQuarter.onclick=function(){grant('quarter')};
   function load(){return remote(p,'stats').then(function(s){
-    tiles(st,[['Akaun',s.accounts],['Pesanan',s.orders.total],['Dah bayar',s.orders.paid],['Belum bayar',s.orders.pending],['Jumlah RM',rm(s.revenueSen)],['UL sahaja',s.byItem.untunglab],['JL sahaja',s.byItem.jualanlab],['Combo',s.byItem.combo],['Akses UL aktif',s.active.untunglab],['Akses JL aktif',s.active.jualanlab],['Akses dibatalkan',s.revoked],['Early bird UL tinggal',s.earlyLeft.untunglab],['Early bird JL tinggal',s.earlyLeft.jualanlab]]);
+    tiles(st,[['Akaun',s.accounts],['Pesanan',s.orders.total],['Dah bayar',s.orders.paid],['Belum bayar',s.orders.pending],['Jumlah RM',rm(s.revenueSen)],['UL sahaja',s.byItem.untunglab],['JL sahaja',s.byItem.jualanlab],['Combo',s.byItem.combo],['Akses UL aktif',s.active.untunglab],['Akses JL aktif',s.active.jualanlab],['Akses dibatalkan',s.revoked],['Tuntutan tertunggak',s.pendingClaims.length],['Early bird UL tinggal',s.earlyLeft.untunglab],['Early bird JL tinggal',s.earlyLeft.jualanlab]]);
     srcBox.textContent='';srcBox.appendChild(simpleTable(['Sumber','Pesanan','Bayar'],(s.bySource||[]).map(function(x){return [x.source||'(tiada sumber)',x.orders,x.paid]})));
-    rec.textContent='';rec.appendChild(simpleTable(['Tarikh','Pembeli','Item','Status'],s.recent.map(function(o){return [when(o.createdAt),who(o.name,o.email+(o.source?' · '+o.source:'')),items[o.item]+' RM'+rm(o.amountSen),pill(o.status)]})))})}
+    rec.textContent='';rec.appendChild(simpleTable(['Tarikh','Pembeli','Item','Status'],s.recent.map(function(o){return [when(o.createdAt),who(o.name,o.email+(o.source?' · '+o.source:'')),items[o.item]+' RM'+rm(o.amountSen),pill(o.status)]})));
+    return loadClaims()})}
   function show(j){
     L.res.textContent='';var a=j.account;var card=el('div','card');
     card.appendChild(el('div','',(a.name||'-')+' · '+a.email));
