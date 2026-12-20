@@ -2,6 +2,16 @@ import { INSTALL_CSS, LANG_CSS, LANG_HEAD_SCRIPT, salesBody } from './sales';
 import { beaconTag } from './traffic';
 const rm = (sen: number) => `RM${sen % 100 === 0 ? sen / 100 : (sen / 100).toFixed(2)}`;
 
+/** /beli: inline scripts (no nonce infra here yet, same tradeoff as ADMIN_CSP) plus the optional CF beacon. */
+export const BUY_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; " +
+  "img-src 'self' https: data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'";
+
+/** /terima: no third-party resources at all, so this can be the tightest page on the site. */
+export const RETURN_CSP =
+  "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; " +
+  "frame-ancestors 'none'; base-uri 'none'; form-action 'none'; object-src 'none'";
+
 const shell = (title: string, body: string) => `<!doctype html>
 <html lang="ms"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
