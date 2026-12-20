@@ -2,7 +2,7 @@ import { generateCode, normaliseCode } from '../../src/license/code';
 import { signLicense, type LicensePayload } from '../../src/license/token';
 import { md5 } from './md5';
 import { ADMIN_CSP, renderAdminPage } from './adminPage';
-import { renderBuyPage, renderReturnPage } from './pages';
+import { BUY_CSP, RETURN_CSP, renderBuyPage, renderReturnPage } from './pages';
 import type { Mailer, Order, Store, ToyyibClient } from './ports';
 import type { TrafficSource } from './traffic';
 
@@ -55,6 +55,12 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+/** safeEqual is only constant-time for equal-length inputs; hash both sides first so a mismatched length never shortcuts the comparison. */
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return hex(new Uint8Array(buf));
+}
+
 /** New orders allowed per address per window. Genuine buyers need one or two. */
 const ORDER_LIMIT = 8;
 const PING_LIMIT = 60;
@@ -102,9 +108,9 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
       if (req.method === 'GET' && path === '/beli') {
         await countVisit(req, 'view');
         if (config.salesUrl) return Response.redirect(salesPage, 302);
-        return html(renderBuyPage(...(await currentPrice()), config.appUrl, config.cfBeaconToken));
+        return html(renderBuyPage(...(await currentPrice()), config.appUrl, config.cfBeaconToken), BUY_CSP);
       }
-      if (req.method === 'GET' && path === '/terima') return html(renderReturnPage(config.appUrl));
+      if (req.method === 'GET' && path === '/terima') return html(renderReturnPage(config.appUrl), RETURN_CSP);
 
       if (req.method === 'GET' && path === '/admin') return html(renderAdminPage(), ADMIN_CSP);
 
@@ -327,7 +333,7 @@ export function createHandler(deps: Deps): (req: Request) => Promise<Response> {
     const auth = req.headers.get('authorization') ?? '';
     const adminKey = `admin:${clientKey(req)}`;
     if (await rateLimited(adminKey)) return json(429, { error: 'rate_limited' });
-    if (!config.adminToken || !safeEqual(auth, `Bearer ${config.adminToken}`)) {
+    if (!config.adminToken || !safeEqual(await sha256Hex(auth), await sha256Hex(`Bearer ${config.adminToken}`))) {
       await store.recordFailure(adminKey, deps.now().toISOString());
       return json(401, { error: 'unauthorized' });
     }

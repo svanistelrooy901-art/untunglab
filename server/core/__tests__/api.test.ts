@@ -574,4 +574,13 @@ describe('abuse limits and headers', () => {
       expect(r.headers.get('content-security-policy')).toContain("frame-ancestors 'none'");
     }
   });
+  it('/beli and /terima restrict script-src, not just frame-ancestors (no unscoped default-src)', async () => {
+    const w = await makeWorld();
+    for (const path of ['/beli', '/terima']) {
+      const csp = (await w.call('GET', path)).headers.get('content-security-policy')!;
+      expect(csp).toContain("default-src 'self'");
+      expect(csp).toMatch(/script-src [^;]*'self'/);
+      expect(csp).not.toMatch(/script-src[^;]*\*/);
+    }
+  });
 });
